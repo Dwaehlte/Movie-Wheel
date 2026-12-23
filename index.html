@@ -108,7 +108,7 @@ async function wiki(f){
   const p=pickWiki((await res.json()).query?.pages||[],f);
   if(!p)throw Error('No Wikipedia article matched this title. The Letterboxd button has the details.');
   const img=p.thumbnail?.source;
-  return {overview:(p.extract||'').trim().split('\n')[0],poster_path:img,backdrop_path:img,wiki:'https://en.wikipedia.org/wiki/'+encodeURIComponent(p.title.replace(/ /g,'_'))};
+  return {overview:(p.extract||'').trim().split('\n')[0],poster_path:img,wiki:'https://en.wikipedia.org/wiki/'+encodeURIComponent(p.title.replace(/ /g,'_'))};
 }
 async function details(f){
   if(!key)return wiki(f);
@@ -132,6 +132,12 @@ function image(el,path,size,alt,done){
   el.hidden=true;el.onload=()=>{el.hidden=false;done?.()};el.onerror=()=>el.hidden=true;
   if(path){el.alt=alt;el.src=path.startsWith('https://')?path:'https://image.tmdb.org/t/p/'+size+path}else el.removeAttribute('src');
 }
+// The 1280px still shows first; swap in TMDB's full-size one when the screen has the pixels for it.
+function sharpen(path){
+  const el=$('still'),small=el.src;if(el.clientWidth*(devicePixelRatio||1)<=1280)return;
+  const big=new Image();big.onload=()=>{if(el.src===small&&big.naturalWidth>el.naturalWidth){el.onload=null;el.src=big.src}};
+  big.src='https://image.tmdb.org/t/p/original'+path;
+}
 function show(f,d,err){
   $('player').hidden=true;$('player').removeAttribute('src');
   $('name').textContent=$('blank').textContent=f.name;$('blank').hidden=false;
@@ -139,7 +145,7 @@ function show(f,d,err){
   $('meta').textContent=[f.year,mins?`${Math.floor(mins/60)}h ${mins%60}m`:'',(d?.genres||[]).map(g=>g.name).join(', '),d?.vote_average?d.vote_average.toFixed(1)+'/10 on TMDB':''].filter(Boolean).join(' · ');
   $('plot').textContent=err||d?.overview||'No description available.';
   image($('poster'),d?.poster_path,'w500','Poster for '+f.name,()=>$('blank').hidden=true);
-  image($('still'),d?.backdrop_path,'w1280','',()=>$('card').scrollIntoView({behavior:'smooth',block:'start'}));
+  image($('still'),d?.backdrop_path,'w1280','',()=>{$('card').scrollIntoView({behavior:'smooth',block:'start'});sharpen(d.backdrop_path)});
   const t=d&&trailer(d),web=location.protocol.startsWith('http');
   // YouTube refuses embedded playback on pages opened straight from disk, so link out there.
   $('play').hidden=!(t&&web);$('play').onclick=()=>{$('player').src=`https://www.youtube-nocookie.com/embed/${encodeURIComponent(t)}?autoplay=1`;$('player').hidden=false;$('player').scrollIntoView({block:'center'})};
