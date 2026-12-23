@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>Watchlist wheel</title>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#111113);--ink:light-dark(#111113,#f5f5f6);--soft:light-dark(#66666d,#a2a2aa);--a:light-dark(#f1f1f3,#1d1d20);--b:light-dark(#e4e4e8,#29292d);--line:light-dark(#d9d9de,#38383d);--hot:#ff4b33;--hotink:#1a0502}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font:16px/1.6 Figtree,system-ui,sans-serif;overflow-x:clip}
+header,main,footer{max-width:1000px;margin:auto;padding:20px max(16px,4vw)}
+header{display:flex;gap:12px;align-items:center;justify-content:space-between}
+h1,h2,h3{line-height:1.1;margin:0;letter-spacing:-.02em}
+h1{font-size:20px;font-weight:600}h2{font-size:clamp(32px,5vw,48px);font-weight:600}h3{font-size:17px;font-weight:600}
+button,.btn{font:600 15px Figtree,system-ui,sans-serif;min-height:44px;padding:10px 18px;border-radius:99px;border:0;background:var(--a);color:var(--ink);cursor:pointer;text-decoration:none;display:inline-flex;align-items:center}
+button:hover,.btn:hover{background:var(--b)}
+.go,.go:hover{background:var(--ink);color:var(--bg)}
+button:disabled{cursor:default}:focus-visible{outline:2px solid var(--hot);outline-offset:3px}
+a{color:inherit;text-underline-offset:3px}
+main{overflow-x:clip}
+#stage{text-align:center}
+#wrap{position:relative;width:min(520px,100%,calc(100vh - 190px));min-width:min(280px,100%);margin:12px auto 20px}
+#wheel{display:block;width:100%;aspect-ratio:1;border-radius:50%}
+#pin{position:absolute;top:-10px;left:50%;translate:-50%;z-index:1;width:4px;height:26px;border-radius:4px;background:var(--ink)}
+#spin{position:absolute;top:50%;left:50%;translate:-50% -50%;width:24%;aspect-ratio:1;border-radius:50%;padding:0;justify-content:center;font-size:clamp(16px,4vw,20px);box-shadow:0 0 0 8px var(--bg)}
+#count{color:var(--soft);margin:0}
+#card{margin-top:28px;scroll-margin-top:16px}
+#still{display:block;width:100%;aspect-ratio:21/9;object-fit:cover;border-radius:16px}
+#player{display:block;width:100%;aspect-ratio:16/9;border:0;border-radius:16px;background:#000}
+#player:not([hidden])+#still{display:none}
+#body{display:grid;grid-template-columns:200px minmax(0,1fr);gap:clamp(20px,4vw,40px);padding-top:28px;align-items:start}
+#poster{display:block;width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:12px}
+#blank{aspect-ratio:2/3;border-radius:12px;background:var(--a);display:grid;place-items:center;text-align:center;padding:16px;font-size:20px;font-weight:600;line-height:1.2;overflow-wrap:anywhere}
+#name{outline:0}#meta{color:var(--soft);margin:10px 0 0}#plot{font-size:17px;max-width:62ch;margin:16px 0 0}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:22px}
+dialog{background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:20px;width:min(520px,calc(100% - 24px));padding:28px}
+dialog::backdrop{background:#0009}dialog h2{font-size:28px}dialog h3{margin:24px 0 4px}dialog p{margin:4px 0 12px;color:var(--soft)}
+input{font:16px Figtree,system-ui,sans-serif;width:100%;min-height:44px;padding:10px 14px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+input::file-selector-button{font:600 14px Figtree,system-ui,sans-serif;border:0;border-radius:99px;padding:5px 12px;margin-right:12px;background:var(--b);color:var(--ink)}
+dialog #msg{color:var(--ink);font-weight:600;min-height:1.6em}footer{color:var(--soft);font-size:13px;padding-block:36px}
+@media(max-width:640px){#body{grid-template-columns:96px minmax(0,1fr);gap:16px;padding-top:18px}#blank{font-size:14px;padding:8px}#name{font-size:28px}#plot{font-size:16px}#still{aspect-ratio:16/9}}
+</style></head><body>
+<header><h1>Watchlist wheel</h1><button id="open">Settings</button></header>
+<main>
+<section id="stage"><div id="wrap"><div id="pin"></div><canvas id="wheel" role="img" aria-label="Wheel of movies from your watchlist"></canvas><button id="spin" class="go">Spin</button></div><p id="count"></p><i id="probe" hidden></i></section>
+<section id="card" hidden aria-live="polite"><iframe id="player" title="Trailer" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" hidden></iframe><img id="still" alt="" hidden>
+<div id="body"><div><img id="poster" hidden><div id="blank"></div></div><div><h2 id="name" tabindex="-1"></h2><p id="meta"></p><p id="plot"></p>
+<div class="row"><button id="play" class="go">Play trailer</button><a id="yt" class="btn go" target="_blank" rel="noopener">Find trailer on YouTube</a><button id="again">Spin again</button><button id="drop">Take off the wheel</button><a id="lb" class="btn" target="_blank" rel="noopener">Letterboxd</a><a id="wk" class="btn" target="_blank" rel="noopener" hidden>Wikipedia</a></div></div></div></section>
+</main>
+<footer>Without a TMDB key, descriptions come from Wikipedia (CC BY-SA 4.0). With one, details and images come from TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB.</footer>
+<dialog id="dlg" aria-labelledby="dt"><h2 id="dt">Set up your wheel</h2>
+<h3>Your watchlist</h3><p>On the Letterboxd website, go to Settings, then Data, then Export your data. Choose the downloaded .zip here, or the watchlist.csv inside it.</p><input id="file" type="file" accept=".zip,.csv" aria-label="Watchlist file">
+<h3><label for="key">TMDB API key (optional)</label></h3><p>You can leave this blank. Posters and descriptions then come from Wikipedia. A free key adds direct trailers, movie stills, runtime and ratings: request one at <a href="https://www.themoviedb.org/settings/api" target="_blank" rel="noopener">themoviedb.org</a>. It is saved only in this browser.</p><input id="key" type="password" autocomplete="off">
+<p id="msg" role="status"></p><div class="row"><button id="save" class="go">Save</button><button id="restore">Put removed movies back</button></div></dialog>
+<script>
+{
+const $=i=>document.getElementById(i);
+const store={get(k,d){try{return JSON.parse(localStorage.getItem('mw-'+k))??d}catch{return d}},set(k,v){try{localStorage.setItem('mw-'+k,JSON.stringify(v))}catch{}}};
+const SAMPLE=[['Casablanca',1942],['Jaws',1975],['Alien',1979],['Spirited Away',2001],['Parasite',2019],['Heat',1995],['Paddington 2',2017],['Moonlight',2016],['The Thing',1982],['Amélie',2001],['Rear Window',1954],['Arrival',2016]].map(([name,year])=>({name,year:String(year),uri:''}));
+let films=store.get('films',null),gone=store.get('gone',[]),key=store.get('key',''),rot=0,slices=[],win=null,busy=false,lit=false;
+const id=f=>f.name+'|'+f.year;
+const pool=()=>(films||SAMPLE).filter(f=>!gone.includes(id(f)));
+const rnd=n=>{const lim=Math.floor(2**32/n)*n,a=new Uint32Array(1);do crypto.getRandomValues(a);while(a[0]>=lim);return a[0]%n};
+const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
+
+function draw(){
+  const c=$('wheel'),px=c.clientWidth*(devicePixelRatio||1);if(!px)return;
+  c.width=c.height=px;const g=c.getContext('2d'),r=px/2,n=slices.length;g.translate(r,r);
+  const v=k=>{const e=$('probe');e.style.color=`var(--${k})`;return getComputedStyle(e).color};
+  const [ink,A,B,bg,hot,hotink]=['ink','a','b','bg','hot','hotink'].map(v);
+  if(!n){g.fillStyle=A;g.arc(0,0,r,0,7);g.fill();return}
+  const s=2*Math.PI/n;
+  slices.forEach((f,i)=>{
+    const on=lit&&f===win;
+    g.save();g.rotate(i*s-Math.PI/2);g.beginPath();g.moveTo(0,0);g.arc(0,0,r,0,s);g.closePath();g.fillStyle=on?hot:i%2?B:A;g.fill();
+    if(n>1){g.strokeStyle=bg;g.lineWidth=px*.004;g.stroke()}
+    g.rotate(s/2);g.fillStyle=on?hotink:ink;
+    g.font=`600 ${px*.029}px Figtree,system-ui,sans-serif`;g.textAlign='right';g.textBaseline='middle';
+    let t=f.name;const max=r*.62;if(g.measureText(t).width>max){while(t&&g.measureText(t+'…').width>max)t=t.slice(0,-1);t=t.trimEnd()+'…'}
+    g.fillText(t,r*.93,0);g.restore()});
+}
+function refresh(){
+  lit=false;const p=pool();slices=shuffle(p).slice(0,16);draw();$('spin').disabled=!p.length||busy;
+  $('count').textContent=!films?'These are sample movies. Add your Letterboxd watchlist to spin your own.':!p.length?'No movies left on the wheel. Put removed ones back in settings.':
+    `${p.length} movie${p.length===1?'':'s'} in the running.`+(p.length>16?' Every spin draws from all of them and shows 16 on the wheel.':'');
+}
+async function tmdb(path,q={}){
+  const u=new URL('https://api.themoviedb.org/3'+path),bearer=key.length>40;
+  for(const k in q)u.searchParams.set(k,q[k]);if(!bearer)u.searchParams.set('api_key',key);
+  const r=await fetch(u,bearer?{headers:{Authorization:'Bearer '+key}}:{});
+  if(!r.ok)throw Error(r.status===401?'TMDB did not accept the API key. Check it in settings.':'TMDB returned an error ('+r.status+').');
+  return r.json();
+}
+const plain=t=>t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/&/g,'and').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+function pickWiki(pages,f){
+  const want=plain(f.name),kind=/\b(film|movie|miniseries|television|anime|documentary)\b/i;
+  const ok=pages.sort((a,b)=>a.index-b.index).filter(p=>{
+    const lead=(p.extract||'').slice(0,600),all=[p.title,p.description||'',lead].join(' ');
+    return !/^List of|\((soundtrack|disambiguation|novel|video game)\)|\bsoundtrack\b/i.test(p.title)&&kind.test([p.title,p.description||'',lead.slice(0,250)].join(' '))&&(!f.year||all.includes(f.year));
+  });
+  return ok.find(p=>plain(p.title.replace(/ \([^)]*\)$/,''))===want)||ok.find(p=>(' '+plain((p.extract||'').slice(0,250))+' ').includes(' '+want+' ')&&(!f.year||(p.title+(p.description||'')+(p.extract||'').slice(0,120)).includes(f.year)));
+}
+async function wiki(f){
+  const u=new URL('https://en.wikipedia.org/w/api.php'),q={action:'query',format:'json',formatversion:2,origin:'*',generator:'search',gsrsearch:`${f.name} ${f.year} film`,gsrlimit:8,prop:'pageimages|extracts|description',piprop:'thumbnail',pithumbsize:500,pilicense:'any',exintro:1,explaintext:1,exlimit:'max'};
+  for(const k in q)u.searchParams.set(k,q[k]);
+  const res=await fetch(u);
+  if(!res.ok)throw Error(res.status===429?'Wikipedia is busy right now. Wait a minute before the next spin.':'Wikipedia returned an error ('+res.status+').');
+  const p=pickWiki((await res.json()).query?.pages||[],f);
+  if(!p)throw Error('No Wikipedia article matched this title. The Letterboxd button has the details.');
+  const img=p.thumbnail?.source;
+  return {overview:(p.extract||'').trim().split('\n')[0],poster_path:img,backdrop_path:img,wiki:'https://en.wikipedia.org/wiki/'+encodeURIComponent(p.title.replace(/ /g,'_'))};
+}
+async function details(f){
+  if(!key)return wiki(f);
+  for(const kind of ['movie','tv']){
+    const res=(await tmdb('/search/'+kind,{query:f.name,...(f.year?{[kind==='movie'?'year':'first_air_date_year']:f.year}:{})})).results;
+    if(!res.length)continue;
+    const nm=x=>[x.title,x.name,x.original_title,x.original_name].filter(Boolean).map(s=>s.toLowerCase());
+    const yr=x=>(x.release_date||x.first_air_date||'').slice(0,4);
+    const same=res.filter(x=>nm(x).includes(f.name.toLowerCase()));
+    const hit=same.find(x=>yr(x)===f.year)||same[0]||res[0];
+    return tmdb(`/${kind}/${hit.id}`,{append_to_response:'videos'});
+  }
+  throw Error('TMDB has no match for this title.');
+}
+function trailer(d){
+  const v=(d.videos?.results||[]).filter(x=>x.site==='YouTube');
+  const score=x=>(x.type==='Trailer'?4:x.type==='Teaser'?2:0)+(x.official?1:0);
+  return v.filter(x=>score(x)>1).sort((a,b)=>score(b)-score(a))[0]?.key;
+}
+function image(el,path,size,alt,done){
+  el.hidden=true;el.onload=()=>{el.hidden=false;done?.()};el.onerror=()=>el.hidden=true;
+  if(path){el.alt=alt;el.src=path.startsWith('https://')?path:'https://image.tmdb.org/t/p/'+size+path}else el.removeAttribute('src');
+}
+function show(f,d,err){
+  $('player').hidden=true;$('player').removeAttribute('src');
+  $('name').textContent=$('blank').textContent=f.name;$('blank').hidden=false;
+  const mins=d?.runtime;
+  $('meta').textContent=[f.year,mins?`${Math.floor(mins/60)}h ${mins%60}m`:'',(d?.genres||[]).map(g=>g.name).join(', '),d?.vote_average?d.vote_average.toFixed(1)+'/10 on TMDB':''].filter(Boolean).join(' · ');
+  $('plot').textContent=err||d?.overview||'No description available.';
+  image($('poster'),d?.poster_path,'w500','Poster for '+f.name,()=>$('blank').hidden=true);
+  image($('still'),d?.backdrop_path,'w1280','',()=>$('card').scrollIntoView({behavior:'smooth',block:'start'}));
+  const t=d&&trailer(d),web=location.protocol.startsWith('http');
+  // YouTube refuses embedded playback on pages opened straight from disk, so link out there.
+  $('play').hidden=!(t&&web);$('play').onclick=()=>{$('player').src=`https://www.youtube-nocookie.com/embed/${encodeURIComponent(t)}?autoplay=1`;$('player').hidden=false;$('player').scrollIntoView({block:'center'})};
+  $('yt').hidden=!!(t&&web);$('yt').textContent=t?'Play trailer':'Find trailer on YouTube';
+  $('yt').href=t?'https://www.youtube.com/watch?v='+encodeURIComponent(t):'https://www.youtube.com/results?search_query='+encodeURIComponent(`${f.name} ${f.year} trailer`);
+  $('wk').hidden=!d?.wiki;if(d?.wiki)$('wk').href=d.wiki;
+  $('lb').href=/^https:\/\/(boxd\.it|letterboxd\.com)\//.test(f.uri)?f.uri:'https://letterboxd.com/search/'+encodeURIComponent(f.name)+'/';
+  $('card').hidden=false;$('name').focus({preventScroll:true});$('card').scrollIntoView({behavior:'smooth',block:'start'});
+}
+async function spin(){
+  const p=pool();if(busy||!p.length)return;busy=true;$('spin').disabled=true;$('card').hidden=true;$('player').removeAttribute('src');
+  $('stage').scrollIntoView({block:'start'});
+  lit=false;win=p[rnd(p.length)];const w=win;
+  slices=shuffle([w,...shuffle(p.filter(f=>f!==w)).slice(0,15)]);draw();
+  const info=details(w).then(d=>[d],e=>[null,e instanceof TypeError?'Could not load movie details. Check your connection, or wait a minute and spin again.':e.message]);
+  const seg=360/slices.length,at=(slices.indexOf(w)+.5+(rnd(1000)/1000-.5)*.7)*seg;
+  const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
+  const from=rot%360;rot=from+360*6+((360-at-from)%360+360)%360;
+  if(!still)await $('wheel').animate([{transform:`rotate(${from}deg)`},{transform:`rotate(${rot}deg)`}],{duration:5000,easing:'cubic-bezier(.12,.7,.1,1)'}).finished;
+  $('wheel').style.transform=`rotate(${rot}deg)`;lit=true;draw();
+  const [d,err]=await info;if(!still)await new Promise(r=>setTimeout(r,500));
+  busy=false;$('spin').disabled=false;show(w,d,err);
+}
+function csv(t){
+  const rows=[];let row=[],v='',q=false;t=t.replace(/^\uFEFF/,'');
+  for(let i=0;i<t.length;i++){const c=t[i];
+    if(q){if(c==='"'){if(t[i+1]==='"'){v+='"';i++}else q=false}else v+=c}
+    else if(c==='"')q=true;else if(c===','){row.push(v);v=''}
+    else if(c==='\n'){row.push(v.replace(/\r$/,''));rows.push(row);row=[];v=''}else v+=c}
+  if(v||row.length){row.push(v.replace(/\r$/,''));rows.push(row)}return rows;
+}
+function parse(t){
+  const rows=csv(t),h=rows.findIndex(r=>r.includes('Name')&&r.includes('Year'));
+  if(h<0)throw Error('That file does not look like a Letterboxd watchlist.');
+  const [n,y,u]=['Name','Year','Letterboxd URI'].map(x=>rows[h].indexOf(x)),seen=new Set();
+  const out=rows.slice(h+1).filter(r=>r[n]).map(r=>({name:r[n],year:r[y]||'',uri:r[u]||''})).filter(f=>!seen.has(id(f))&&seen.add(id(f)));
+  if(!out.length)throw Error('That watchlist is empty.');return out;
+}
+async function unzip(buf){
+  const d=new DataView(buf);let e=buf.byteLength-22;while(e>=0&&d.getUint32(e,true)!==0x06054b50)e--;
+  if(e<0)throw Error('That zip file could not be read.');
+  let p=d.getUint32(e+16,true);
+  for(let i=d.getUint16(e+10,true);i--;){
+    const m=d.getUint16(p+10,true),size=d.getUint32(p+20,true),nl=d.getUint16(p+28,true),off=d.getUint32(p+42,true);
+    const name=new TextDecoder().decode(new Uint8Array(buf,p+46,nl));
+    if(/(^|\/)watchlist\.csv$/.test(name)&&!/(^|\/)(deleted|orphaned)\//.test(name)){
+      const s=off+30+d.getUint16(off+26,true)+d.getUint16(off+28,true),b=new Blob([new Uint8Array(buf,s,size)]);
+      return m?new Response(b.stream().pipeThrough(new DecompressionStream('deflate-raw'))).text():b.text();
+    }
+    p+=46+nl+d.getUint16(p+30,true)+d.getUint16(p+32,true);
+  }
+  throw Error('There is no watchlist.csv in that zip file.');
+}
+$('file').onchange=async()=>{const f=$('file').files[0];if(!f)return;
+  try{films=parse(/\.zip$/i.test(f.name)?await unzip(await f.arrayBuffer()):await f.text());gone=[];store.set('films',films);store.set('gone',gone);$('msg').textContent=`Loaded ${films.length} movies.`;if(!busy)refresh()}
+  catch(e){$('msg').textContent=e.message}
+  $('file').value=''};
+$('open').onclick=()=>{$('msg').textContent='';$('key').value=key;$('dlg').showModal()};
+matchMedia('(prefers-color-scheme:dark)').addEventListener('change',draw);
+$('save').onclick=()=>{key=$('key').value.trim();store.set('key',key);$('dlg').close()};
+$('restore').onclick=()=>{gone=[];store.set('gone',gone);$('msg').textContent='All movies are back on the wheel.';if(!busy)refresh()};
+$('drop').onclick=()=>{gone.push(id(win));store.set('gone',gone);$('card').hidden=true;$('player').removeAttribute('src');refresh();$('stage').scrollIntoView()};
+$('spin').onclick=$('again').onclick=spin;
+const ro=new ResizeObserver(draw);ro.observe($('wrap'));document.fonts?.ready.then(draw);refresh();
+}
+</script></body></html>
